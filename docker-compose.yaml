@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:16
@@ -11,11 +9,18 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tinyinsta -d tinyinsta"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tinyinsta-net
 
   app:
     build: .
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/tinyinsta
+      SPRING_DATASOURCE_URL: jdbc:postgresql://host.docker.internal:5432/tinyinsta
       SPRING_DATASOURCE_USERNAME: tinyinsta
       SPRING_DATASOURCE_PASSWORD: secret
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
@@ -23,9 +28,21 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     volumes:
       - /tmp:/tmp
+    networks:
+      - tinyinsta-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
   pgdata:
+
+networks:
+  tinyinsta-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
